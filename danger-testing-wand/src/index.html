@@ -1,0 +1,905 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Danger Testing</title>
+<style>
+  @font-face { font-family: "Waltograph"; src: url("fonts/Waltograph.ttf") format("truetype"); font-display: block; }
+  * { box-sizing: border-box; margin: 0; }
+  html, body { height: 100%; background: #000; overflow: hidden; font-family: "Trebuchet MS", Verdana, system-ui, sans-serif; color: #10203a;
+    overscroll-behavior: none; touch-action: manipulation; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent; -webkit-text-size-adjust: 100%; }
+  /* 4:3 TV frame */
+  #stage { position: fixed; left: 50%; top: 50%; transform: translate(-50%, -50%); width: min(100vw, 133.334vh); height: min(100vh, 75vw); overflow: hidden; background: #fff; }
+  @supports (height: 100dvh) { #stage { width: min(100vw, 133.334dvh); height: min(100dvh, 75vw); } }   /* dvh = the part of a phone screen not covered by browser bars */
+  #stage > * { position: absolute; inset: 0; }
+  #backdrop { background: radial-gradient(ellipse at 50% 38%, #ffffff 0%, #f6f8fc 50%, #e3e9f2 100%); }
+  canvas { width: 100%; height: 100%; display: block; }
+  #person { filter: saturate(1.22) contrast(1.06) brightness(1.07) blur(.35px); }
+  #fx { touch-action: none; }
+  #scan { pointer-events: none; background: repeating-linear-gradient(0deg, rgba(0,20,60,.055) 0 1px, transparent 1px 3px); box-shadow: inset 0 0 140px rgba(120,150,200,.28); }
+  #cam { position: fixed; width: 2px; height: 2px; opacity: 0; pointer-events: none; }
+
+  #hud { inset: calc(12px + env(safe-area-inset-top, 0px)) 0 auto 0 !important; display: flex; gap: 8px; justify-content: center; align-items: center; flex-wrap: wrap; z-index: 2; pointer-events: none; }
+  #hud > * { pointer-events: auto; background: rgba(255,255,255,.78); -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px); border: 1px solid rgba(20,60,140,.2); color: #10203a; border-radius: 999px; padding: 7px 13px; font: inherit; font-size: 12.5px; box-shadow: 0 2px 10px rgba(30,80,160,.12); }
+  #hud button { cursor: pointer; }
+  #hud button:hover { background: #fff; }
+  #swatches { display: flex; gap: 7px; padding: 6px 10px !important; }
+  .sw { width: 18px; height: 18px; border-radius: 50%; border: 2px solid #fff; padding: 0; cursor: pointer; box-shadow: 0 0 0 1px rgba(0,0,0,.12); }
+  .sw.on { box-shadow: 0 0 0 2px #10203a; }
+
+  #start { z-index: 3; display: grid; place-items: center; text-align: center; padding: 24px; background: radial-gradient(ellipse at 50% 40%, #fff 0%, #f1f6ff 55%, #cfe1ff 100%); }
+  #start h1 { font-family: "Waltograph", cursive; font-weight: normal; font-size: clamp(56px, 13vmin, 150px); line-height: 1; color: #0b0b12; margin-bottom: 4px; transform: rotate(-3deg); text-shadow: 0 0 28px rgba(40,150,255,.55), 0 0 4px #fff; }
+  #start p { margin: 22px 0 0; line-height: 1.55; font-size: clamp(15px, 2.6vmin, 22px); color: #33496b; animation: pulse 1.8s ease-in-out infinite; }
+  @keyframes pulse { 50% { opacity: .45; } }
+  .aqua { font: inherit; font-size: 17px; font-weight: bold; color: #fff; padding: 12px 30px; margin: 0 5px; border-radius: 999px; cursor: pointer; border: 1px solid #0a5fd0; text-shadow: 0 1px 1px rgba(0,40,120,.6);
+    background: linear-gradient(#8fd4ff 0%, #2f9bff 48%, #0a78f0 52%, #46b4ff 100%); box-shadow: inset 0 1px 0 rgba(255,255,255,.8), 0 0 22px rgba(40,150,255,.55), 0 3px 8px rgba(0,50,140,.3); }
+  #go { margin-top: 28px; }
+  #touch { margin-top: 14px; }
+  .aqua.alt { background: linear-gradient(#b6ffbf 0%, #2fd05e 48%, #12b045 52%, #5fe884 100%); border-color: #0d8a36; box-shadow: inset 0 1px 0 rgba(255,255,255,.8), 0 0 22px rgba(40,210,100,.5), 0 3px 8px rgba(0,90,40,.3); }
+  #count { display: flex; justify-content: center; align-items: flex-start; padding-top: 9%; pointer-events: none; z-index: 2; font-family: "Waltograph", cursive; font-size: 16vmin; line-height: 1; color: #0b0b12; -webkit-text-stroke: .06em #fff; paint-order: stroke fill; text-shadow: 0 0 30px rgba(40,150,255,.7); }
+  #flash { background: #fff; opacity: 0; pointer-events: none; z-index: 4; }
+  #flash.go { animation: flash .7s ease-out; }
+  @keyframes flash { 0% { opacity: 1; } 100% { opacity: 0; } }
+  #photo { inset: 16px 16px auto auto !important; width: 19%; z-index: 3; display: block; background: #fff; padding: 6px 6px 4px; border-radius: 3px; box-shadow: 0 6px 22px rgba(10,40,100,.35); transform: rotate(3deg); text-decoration: none; text-align: center; font-size: 12px; font-weight: bold; color: #1c7ce6; }
+  #photo[hidden] { display: none; }
+  #photo img { width: 100%; display: block; margin-bottom: 3px; }
+  #photo.in { animation: drop .5s cubic-bezier(.2, 1.4, .4, 1); }
+  @keyframes drop { 0% { transform: rotate(-8deg) scale(2.2); opacity: 0; } 100% { transform: rotate(3deg) scale(1); opacity: 1; } }
+  #err { color: #c8245a; margin-top: 16px; min-height: 1.2em; font-size: 14px; }
+
+  /* phones held upright: a 4:3 frame would only be a thin strip, so the stage fills the screen instead */
+  @media (orientation: portrait) {
+    #stage { width: 100vw; height: 100vh; height: 100dvh; }
+    #start h1 { font-size: clamp(56px, 17vw, 150px); }
+    #photo { inset: auto 16px calc(16px + env(safe-area-inset-bottom, 0px)) auto !important; width: 30%; }
+  }
+  /* fingers need bigger targets than a mouse pointer */
+  @media (pointer: coarse) {
+    #hud > * { font-size: 15px; padding: 10px 16px; }
+    #swatches { gap: 12px; padding: 8px 14px !important; }
+    .sw { width: 28px; height: 28px; }
+  }
+</style>
+</head>
+<body>
+<video id="cam" autoplay playsinline muted></video>
+<div id="stage">
+  <div id="backdrop"></div>
+  <canvas id="person"></canvas>
+  <canvas id="fx"></canvas>
+  <div id="scan"></div>
+  <div id="count"></div>
+  <div id="flash"></div>
+  <a id="photo" hidden title="Save photo"><img id="photoImg" alt="Your photo">Save photo</a>
+
+  <div id="hud" hidden>
+    <span id="status" hidden>Loading…</span>
+    <div id="swatches"></div>
+    <button id="demo">Demo</button>
+    <button id="clear">Again</button>
+  </div>
+
+  <div id="start">
+    <div>
+      <h1>Danger Testing</h1>
+      <button class="aqua" id="go">Allow camera</button>
+      <button class="aqua alt" id="touch" hidden>Draw with your finger</button>
+      <p id="hint"></p>
+      <div id="err"></div>
+    </div>
+  </div>
+</div>
+
+<script type="module">
+const VISION = "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14";   // loaded on demand so the page still works by touch if it can't be fetched
+
+// Outline traced from the logo: body silhouette + the two parts of the exclamation mark.
+const TURTLE = {"w":400,"h":400,"body":[[301,88],[312,88],[322,93],[326,98],[328,104],[328,111],[325,121],[320,130],[314,138],[289,164],[282,174],[275,188],[271,200],[268,216],[268,234],[273,258],[283,278],[283,281],[281,284],[272,288],[256,287],[254,285],[252,270],[249,260],[243,253],[237,251],[209,260],[191,270],[186,275],[180,286],[174,309],[171,311],[144,311],[142,309],[148,284],[145,277],[136,272],[128,273],[117,281],[113,286],[104,307],[100,311],[74,311],[72,309],[71,306],[72,302],[91,257],[90,252],[85,247],[74,243],[81,235],[87,223],[97,189],[106,169],[118,151],[129,140],[138,133],[155,124],[166,120],[186,116],[207,116],[219,118],[233,123],[253,135],[258,135],[263,130],[270,114],[276,105],[287,94]],"holes":[[[184,142],[201,143],[180,214],[172,214],[177,172]],[[165,225],[182,225],[178,241],[161,241]]]};
+
+const $ = id => document.getElementById(id);
+const stage = $("stage"), video = $("cam"), canvas = $("fx"), ctx = canvas.getContext("2d");
+const person = $("person"), pctx = person.getContext("2d");
+const statusEl = $("status");
+const COARSE = matchMedia("(pointer: coarse)").matches;   // phone or tablet: finger instead of mouse
+const CAN_FILTER = typeof ctx.filter === "string";        // canvas blur filters are missing in some mobile browsers (Safari)
+
+const N = 480;              // samples around the turtle outline
+const TAIL_LIFE = 380;      // ms the comet tail behind the wand lasts
+const DONE_AT = 0.92;       // fraction traced that completes the turtle
+const HOLD = 9000;          // ms the finished logo stays before resetting
+const CAP = 12000;          // max glitter dots alive
+const PERSON_MASK = 0;      // index of the "person" confidence mask from the selfie segmenter
+const PALETTES = {   // deep/main/mid = tube body from edge to middle, light = core glow, haze = halo, glint = sparkles
+  blue:   { deep: "#0d55c0", main: "#1c7ce6", mid: "#3a9ff8", light: "#a6e9ff", haze: "#58b4ff", glint: "#32c2ff", glitter: ["#1287ff", "#59b8ff", "#2f6fe8", "#8ff0ff", "#c4ecff", "#0a5fe0", "#7aa6ff"] },
+  green:  { deep: "#0a8f3c", main: "#16c257", mid: "#4fe07e", light: "#ccffd2", haze: "#6fe89a", glint: "#3fe070", glitter: ["#16c257", "#7dff8a", "#0fa040", "#d6ff6a", "#35e0b0", "#b4ffe0", "#59d98a"] },
+  pink:   { deep: "#d0158a", main: "#ff38ad", mid: "#ff74c8", light: "#ffd6f1", haze: "#ff8fd4", glint: "#ff5fc0", glitter: ["#ff38ad", "#ff8ad2", "#d42cff", "#ffb3e6", "#b68cff", "#ffd9f2", "#ff5a9a"] },
+  purple: { deep: "#5a1fd0", main: "#8a3dff", mid: "#a76bff", light: "#e4d2ff", haze: "#b08cff", glint: "#a366ff", glitter: ["#8a3dff", "#b98cff", "#4d5bff", "#ff7ae0", "#6fd8ff", "#eadcff", "#6a2fe0"] },
+};
+const CONFETTI = ["#ff4a4a", "#ffb02e", "#3fe06a", "#ff5ad0", "#ffe94a", "#ffffff"];   // rare colour-shifting specks
+let pal = PALETTES.blue;
+const G = 8;
+
+// ---------- state ----------
+let W = 0, H = 0, dpr = 1, pd = 1, size = 400, u = 1, snap = 60, cx = 0, cy = 0, bottomY = 0;
+let S = [], holes = [];
+let lit = new Float64Array(N), litCount = 0;
+let phase = "trace", doneAt = 0;
+let tail = [];
+let buckets = Array.from({ length: G }, () => []), dotCount = 0, stars = [];
+let tip = null, lastWand = null, drawing = false;
+let demo = false, demoPos = 0, mouseDown = false, studio = true, shot = false, photoUrl = null, photoBlob = null;
+// the neon tube is rendered into offscreen layers (with real blur) only when it changes
+const tubeC = document.createElement("canvas"), tctx = tubeC.getContext("2d");
+const glowC = document.createElement("canvas"), gctx = glowC.getContext("2d");
+let T = 22, dirty = true, builtAt = 0, puffs = [], hazeSprite = null;
+// glitter that lives on the tube: every outline sample owns a few glints, edge dots and in-band specks that twinkle in place
+const rnd = Math.random, gauss = () => rnd() + rnd() + rnd() - 1.5;
+const GLINTS = Array.from({ length: N * 2 }, (_, k) => ({ i: k >> 1, a: rnd() * 6.283, r: .15 + rnd() * 1.05, size: 2.5 + 9 * Math.pow(rnd(), 2.6), ph: rnd() * 6.283, sp: .003 + rnd() * .006, tall: rnd() < .22 ? 3.6 : 1.9 }));
+const EDGE = Array.from({ length: 8 }, () => []);
+for (let k = 0; k < N * 9; k++) EDGE[rnd() < .05 ? 7 : (rnd() * 7) | 0].push({ i: (k / 9) | 0, a: rnd() * 6.283, r: .5 + Math.abs(gauss()) * .75, s: .7 + rnd() * 1.5, ph: rnd() * 6.283, sp: .002 + rnd() * .006 });
+const SPECK = Array.from({ length: 3 }, () => Array.from({ length: N * 2 }, (_, k) => ({ i: k >> 1, a: rnd() * 6.283, r: Math.sqrt(rnd()) * .5, ph: rnd() * 6.283, sp: .004 + rnd() * .007 })));
+let grain = null;
+
+// ---------- sound (all synthesized) ----------
+const midi = m => 440 * Math.pow(2, (m - 69) / 12);
+// Chime pitches (Hz) measured from the original wand IDs: a bar-chime tree, roughly a semitone apart, all very high.
+const CHIMES = [4362, 4708, 5277, 5490, 5790, 6118, 6360, 6595, 6875, 7215, 7447, 7688, 8040, 8357, 8560, 8854, 8982, 9340, 9476, 9788, 10060, 10470, 11050, 11647, 12100, 12537, 13060, 13680, 14100, 14535];
+const sfx = {
+  ac: null, on: true, offset: 0, tokens: 6, lastTok: 0, lastMove: -1,
+  init() {
+    if (this.ac) { this.ac.resume(); return; }
+    const AC = window.AudioContext || window.webkitAudioContext; if (!AC) return;
+    this.setup(new AC());
+  },
+  setup(ac) {
+    this.ac = ac; this.tokens = 6; this.lastTok = 0; this.lastMove = -1; this.drawGain = null;
+    this.master = ac.createGain(); this.master.gain.value = .65;
+    const comp = ac.createDynamicsCompressor(); this.master.connect(comp); comp.connect(ac.destination);
+    this.bus = ac.createGain(); this.bus.connect(this.master);
+    const dl = ac.createDelay(1), fb = ac.createGain(), wet = ac.createGain();       // shimmer echo
+    dl.delayTime.value = .11; fb.gain.value = .3; wet.gain.value = .22;
+    this.bus.connect(dl); dl.connect(fb); fb.connect(dl); dl.connect(wet); wet.connect(this.master);
+    const buf = ac.createBuffer(1, ac.sampleRate * 2, ac.sampleRate), ch = buf.getChannelData(0);
+    for (let i = 0; i < ch.length; i++) ch[i] = Math.random() * 2 - 1;
+    this.noise = buf;
+    const src = ac.createBufferSource(); src.buffer = buf; src.loop = true;           // fairy-dust hiss
+    const bp = ac.createBiquadFilter(); bp.type = "bandpass"; bp.frequency.value = 10500; bp.Q.value = .6;
+    this.hiss = ac.createGain(); this.hiss.gain.value = 0;
+    src.connect(bp); bp.connect(this.hiss); this.hiss.connect(this.bus); src.start();
+    this.loadClips();
+  },
+  clips: {},
+  async loadClips() {                // optional real clips: sounds/draw.* loops while drawing, sounds/finale.* plays at the end
+    for (const name of ["draw", "finale"]) for (const ext of ["mp3", "m4a", "wav", "ogg"]) {
+      try {
+        const r = await fetch(`sounds/${name}.${ext}`); if (!r.ok) continue;
+        this.clips[name] = await this.ac.decodeAudioData(await r.arrayBuffer());
+        if (name === "draw") {
+          const src = this.ac.createBufferSource(); src.buffer = this.clips.draw; src.loop = true;
+          this.drawGain = this.ac.createGain(); this.drawGain.gain.value = 0;
+          src.connect(this.drawGain); this.drawGain.connect(this.master); src.start();
+        }
+        break;
+      } catch (e) { console.warn("sound clip", name, ext, e); }
+    }
+  },
+  bell(freq, delay = 0, dur = .4, vol = .06) {
+    const ac = this.ac; if (!ac || ac.state !== "running") return;
+    const t = ac.currentTime + delay;
+    for (const [mult, v, d] of [[1, vol, dur], [2.76, vol * .28, dur * .5], [5.4, vol * .1, dur * .25]]) {
+      const o = ac.createOscillator(), g = ac.createGain();
+      o.type = "sine"; o.frequency.value = freq * mult;
+      g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(v, t + .004); g.gain.exponentialRampToValueAtTime(.0001, t + d);
+      o.connect(g); g.connect(this.bus); o.start(t); o.stop(t + d + .05);
+    }
+  },
+  ping(i, delay = 0, vol = .045, hold = .06) {   // one chime: quick attack, short hold, fast release, like the originals
+    const ac = this.ac; if (!ac || ac.state !== "running") return;
+    i = Math.max(0, Math.min(CHIMES.length - 1, Math.round(i)));
+    const f = CHIMES[i] * (1 + (Math.random() - .5) * .004), t = ac.currentTime + this.offset + delay, atk = .008 + Math.random() * .012;
+    const g = ac.createGain(), end = t + atk + hold + .3;
+    g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(vol, t + atk); g.gain.setValueAtTime(vol, t + atk + hold); g.gain.setTargetAtTime(0, t + atk + hold, .035);
+    const o = ac.createOscillator(); o.frequency.value = f; o.connect(g); o.start(t); o.stop(end);
+    if (Math.random() < .4) {                     // a second, slightly detuned bar makes it shimmer
+      const o2 = ac.createOscillator(), g2 = ac.createGain(); o2.frequency.value = f + 9 + Math.random() * 16; g2.gain.value = .6;
+      o2.connect(g2); g2.connect(g); o2.start(t); o2.stop(end);
+    }
+    if (ac.createStereoPanner) { const pan = ac.createStereoPanner(); pan.pan.value = Math.random() * 1.6 - .8; g.connect(pan); pan.connect(this.bus); }
+    else g.connect(this.bus);
+  },
+  gliss(from, count, dir, step = .045, vol = .05) {   // a finger run along the chime tree
+    for (let k = 0; k < count; k++) this.ping(from + dir * k, k * step * (.85 + Math.random() * .3), vol, .07 + Math.random() * .1);
+  },
+  shing(vol = .1) {                  // short bright burst
+    const ac = this.ac; if (!ac || ac.state !== "running") return;
+    const t = ac.currentTime + this.offset, src = ac.createBufferSource(), hp = ac.createBiquadFilter(), g = ac.createGain();
+    src.buffer = this.noise; hp.type = "highpass"; hp.frequency.value = 6000;
+    g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(vol, t + .006); g.gain.setTargetAtTime(0, t + .02, .04);
+    src.connect(hp); hp.connect(g); g.connect(this.bus); src.start(t, Math.random()); src.stop(t + .4);
+  },
+  move(dist, y = .5) {               // called as the wand moves; y (0 top .. 1 bottom) steers the pitch
+    const ac = this.ac; if (!ac || ac.state !== "running") return;
+    if (this.drawGain) {
+      const t = ac.currentTime;
+      this.drawGain.gain.cancelScheduledValues(t); this.drawGain.gain.setTargetAtTime(1, t, .04); this.drawGain.gain.setTargetAtTime(0, t + .15, .2);
+      return;
+    }
+    const t = ac.currentTime + this.offset, L = CHIMES.length;
+    if (t - this.lastMove > .4) this.shing(.06);
+    this.lastMove = t;
+    this.tokens = Math.min(6, this.tokens + (t - this.lastTok) * 70); this.lastTok = t;     // at most ~70 chimes a second
+    const centre = (1 - y) * (L - 1);
+    for (let want = .7 + dist * .06; want > 0 && this.tokens >= 1; want -= 1) {
+      if (Math.random() >= want) continue;
+      this.tokens--;
+      this.ping(centre + (Math.random() + Math.random() + Math.random() - 1.5) * 19, Math.random() * .03, .028 + Math.random() * .034,
+        Math.random() < .8 ? .02 + Math.random() * .07 : .1 + Math.random() * .16);
+    }
+    if (Math.random() < (dist > 8 ? .07 : .012)) {
+      const dir = Math.random() < .65 ? 1 : -1;
+      this.gliss(centre + (Math.random() - .5) * 10 - dir * 3, 5 + ((Math.random() * 5) | 0), dir);
+    }
+    this.hiss.gain.cancelScheduledValues(t);
+    this.hiss.gain.setTargetAtTime(Math.min(.07, .012 + dist * .002), t, .04);
+    this.hiss.gain.setTargetAtTime(0, t + .12, .18);
+  },
+  whoosh(dur = .7) {
+    const ac = this.ac; if (!ac || ac.state !== "running") return;
+    const t = ac.currentTime, src = ac.createBufferSource(), bp = ac.createBiquadFilter(), g = ac.createGain();
+    src.buffer = this.noise; bp.type = "bandpass"; bp.Q.value = 1.2;
+    bp.frequency.setValueAtTime(400, t); bp.frequency.exponentialRampToValueAtTime(9000, t + dur);
+    g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(.3, t + dur * .7); g.gain.exponentialRampToValueAtTime(.0001, t + dur + .5);
+    src.connect(bp); bp.connect(g); g.connect(this.bus); src.start(t); src.stop(t + dur + .6);
+  },
+  finale() {
+    if (!this.ac || this.ac.state !== "running") return;
+    if (this.clips.finale) { const src = this.ac.createBufferSource(); src.buffer = this.clips.finale; src.connect(this.master); src.start(); return; }
+    const L = CHIMES.length;
+    this.shing(.15); this.whoosh();
+    for (let k = 0; k < L; k++) this.ping(k, k * .027, .05, .1 + Math.random() * .12);                    // sweep up the whole tree
+    for (let k = 0; k < L; k++) this.ping(L - 1 - k, .95 + k * .034, .032, .08 + Math.random() * .1);    // and back down
+    for (let i = 0; i < 170; i++) {                                                                       // twinkle cloud that thins out
+      const tt = .15 + 3.8 * Math.pow(Math.random(), 1.7);
+      this.ping(Math.random() * L, tt, .045 * (1 - tt / 4.4), .02 + Math.random() * .1);
+    }
+    const steps = [0, 2, 4, 7, 9];
+    for (let i = 0; i < 18; i++) this.bell(midi(74 + 12 * Math.floor(i / 5) + steps[i % 5]), i * .034, .4, .03);   // light harp run underneath
+    for (const m of [62, 69, 74, 78, 81, 86, 93]) this.bell(midi(m), .64, 3, .045);                               // soft shiny chord
+  },
+  toggle() { this.on = !this.on; if (this.ac) this.master.gain.value = this.on ? .65 : 0; return this.on; },
+};
+
+window.sfx = sfx;
+
+// ---------- turtle geometry ----------
+function smooth(pts, iters) {           // round gentle bends, keep sharp corners (feet, tail notch)
+  for (let it = 0; it < iters; it++) {
+    const out = [], n = pts.length;
+    for (let i = 0; i < n; i++) {
+      const P = pts[(i + n - 1) % n], V = pts[i], Nx = pts[(i + 1) % n];
+      const ax = V[0] - P[0], ay = V[1] - P[1], bx = Nx[0] - V[0], by = Nx[1] - V[1];
+      const cos = (ax * bx + ay * by) / ((Math.hypot(ax, ay) * Math.hypot(bx, by)) || 1);
+      if (Math.acos(Math.max(-1, Math.min(1, cos))) > 0.7) out.push(V);
+      else out.push([V[0] - ax * .25, V[1] - ay * .25], [V[0] + bx * .25, V[1] + by * .25]);
+    }
+    pts = out;
+  }
+  return pts;
+}
+
+function layout() {
+  const r = stage.getBoundingClientRect();
+  W = r.width; H = r.height;
+  dpr = Math.min(window.devicePixelRatio || 1, 2); pd = Math.min(dpr, 1.5);
+  canvas.width = W * dpr; canvas.height = H * dpr; ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  person.width = W * pd; person.height = H * pd;
+  tubeC.width = glowC.width = W * dpr; tubeC.height = glowC.height = H * dpr; dirty = true;
+
+  const xs = TURTLE.body.map(p => p[0]), ys = TURTLE.body.map(p => p[1]);
+  const x0 = Math.min(...xs), x1 = Math.max(...xs), y0 = Math.min(...ys), y1 = Math.max(...ys);
+  size = W < H ? Math.min(W * .76, H * .5) : Math.min(W * .6, H * .6); u = size / 420; T = 22 * u;
+  const sc = size / Math.max(x1 - x0, y1 - y0);
+  cx = W / 2; cy = H * .43;
+  const ox = cx - (x0 + x1) / 2 * sc, oy = cy - (y0 + y1) / 2 * sc;
+  const map = p => ({ x: p[0] * sc + ox, y: p[1] * sc + oy });
+  bottomY = y1 * sc + oy;
+  snap = Math.max(45, size * .13);
+
+  const poly = smooth(TURTLE.body, 2).map(map);
+  const cum = [0];
+  for (let i = 0; i < poly.length; i++) {
+    const a = poly[i], b = poly[(i + 1) % poly.length];
+    cum.push(cum[i] + Math.hypot(b.x - a.x, b.y - a.y));
+  }
+  const total = cum[poly.length];
+  S = [];
+  for (let k = 0, seg = 0; k < N; k++) {
+    const dist = k / N * total;
+    while (cum[seg + 1] < dist) seg++;
+    const a = poly[seg], b = poly[(seg + 1) % poly.length];
+    const t = (dist - cum[seg]) / ((cum[seg + 1] - cum[seg]) || 1);
+    S.push({ x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t });
+  }
+  holes = TURTLE.holes.map(h => h.map(map));
+}
+addEventListener("resize", layout); addEventListener("orientationchange", () => setTimeout(layout, 300)); layout();
+
+function reset() {
+  lit = new Float64Array(N); litCount = 0; dirty = true; shot = false; phase = "trace"; doneAt = 0; tail = []; lastWand = null; demo = false;
+}
+
+// ---------- glitter ----------
+function dust(x, y, n, sp = 1, bvx = 0, bvy = 0, jit = 8) {
+  for (let i = 0; i < n && dotCount < CAP; i++) {
+    const a = Math.random() * Math.PI * 2, s = Math.pow(Math.random(), 2.2) * 7.5 * sp + .15;
+    buckets[Math.random() < .045 ? 7 : (Math.random() * 7) | 0].push({
+      x: x + (Math.random() - .5) * jit, y: y + (Math.random() - .5) * jit,
+      vx: Math.cos(a) * s + bvx, vy: Math.sin(a) * s + bvy,
+      life: 0, max: 600 + Math.random() * 2000, tw: Math.random(),
+      size: Math.random() < .86 ? .8 + Math.random() * 1.1 : 2 + Math.random() * 1.7,
+    });
+    dotCount++;
+  }
+}
+function sparkle(x, y, n, sp = 1) {      // sp = 0 pins the glint in place
+  for (let i = 0; i < n && stars.length < 420; i++) {
+    const a = Math.random() * Math.PI * 2, s = Math.random() * 2.4 * sp;
+    stars.push({ x, y, vx: Math.cos(a) * s, vy: Math.sin(a) * s - .2 * Math.min(1, sp), life: 0, max: 380 + Math.random() * 800, size: 4 + Math.random() * 11, tw: Math.random() * 9, k: 0 });
+  }
+}
+function glintPath(x, y, r, tall = 1.9) {            // upright TV sparkle: tall vertical streak, shorter horizontal one
+  const w = Math.max(.7, r * .1), v = r * tall;
+  ctx.moveTo(x, y - v); ctx.lineTo(x + w, y); ctx.lineTo(x, y + v); ctx.lineTo(x - w, y); ctx.closePath();
+  ctx.moveTo(x - r, y); ctx.lineTo(x, y - w); ctx.lineTo(x + r, y); ctx.lineTo(x, y + w); ctx.closePath();
+}
+
+// ---------- tracing ----------
+function lightSample(i, now) {
+  if (lit[i]) return;
+  lit[i] = now; litCount++; dirty = true;
+  dust(S[i].x, S[i].y, 6, .8);
+  if (Math.random() < .25) sparkle(S[i].x, S[i].y, 1);
+}
+function traceAt(x, y, now) {
+  let best = -1, bd = Infinity;
+  for (let i = 0; i < N; i++) {
+    const dd = Math.hypot(S[i].x - x, S[i].y - y);
+    if (dd < bd) { bd = dd; best = i; }
+  }
+  if (bd > snap) return;
+  for (let k = -5; k <= 5; k++) lightSample((best + k + N) % N, now);
+}
+function fillGaps(now) {                 // close small holes the finger skipped over
+  const maxGap = Math.floor(N * .03);
+  let s = -1;
+  for (let i = 0; i < N; i++) if (lit[i]) { s = i; break; }
+  if (s < 0) return;
+  let gapStart = -1;
+  for (let k = 1; k <= N; k++) {
+    if (!lit[(s + k) % N]) { if (gapStart < 0) gapStart = k; }
+    else if (gapStart >= 0) {
+      if (k - gapStart <= maxGap) for (let j = gapStart; j < k; j++) lightSample((s + j) % N, now);
+      gapStart = -1;
+    }
+  }
+}
+function complete(now) {
+  for (let i = 0; i < N; i++) {
+    if (!lit[i]) { lit[i] = now; litCount++; }
+    const p = S[i], d = Math.hypot(p.x - cx, p.y - cy) || 1, k = 1 + Math.random() * 7;   // blast outward from the outline
+    dotCount = Math.min(dotCount, CAP - 9);
+    dust(p.x, p.y, 9, 1.1, (p.x - cx) / d * k, (p.y - cy) / d * k);
+    if (i % 8 === 0) sparkle(p.x, p.y, 1, 2.5);
+  }
+  for (const h of holes) for (const p of h) sparkle(p.x, p.y, 3, 2);
+  phase = "done"; doneAt = now; demo = false; dirty = true; statusEl.textContent = status();
+  sfx.finale();
+}
+function wand(x, y, now) {               // the wand moved to (x, y) while drawing
+  const last = tail[tail.length - 1];
+  const dx = last ? x - last.x : 0, dy = last ? y - last.y : 0, dist = Math.hypot(dx, dy);
+  tail.push({ x, y, t: now });
+  dust(x, y, 45 + Math.min(110, dist * 2.5), 1, dx * .12, dy * .12, 14);
+  sparkle(x, y, dist > 6 ? 2 : 1);
+  sfx.move(dist, y / H);
+  if (phase !== "trace") return;
+  const from = lastWand || { x, y };
+  const steps = Math.max(1, Math.ceil(Math.hypot(x - from.x, y - from.y) / 10));
+  for (let i = 1; i <= steps; i++) traceAt(from.x + (x - from.x) * i / steps, from.y + (y - from.y) * i / steps, now);
+  lastWand = { x, y };
+  fillGaps(now);
+  if (litCount / N >= DONE_AT) complete(now);
+}
+function liftWand() { lastWand = null; if (tail.length) tail.push(null); }
+
+// ---------- rendering ----------
+function sprite(col) {                   // soft round blob used for the wispy haze
+  const c = document.createElement("canvas"); c.width = c.height = 64;
+  const x = c.getContext("2d"), g = x.createRadialGradient(32, 32, 0, 32, 32, 32);
+  g.addColorStop(0, col); g.addColorStop(.4, col + "88"); g.addColorStop(1, col + "00");
+  x.fillStyle = g; x.fillRect(0, 0, 64, 64); return c;
+}
+function runs() {                        // contiguous lit stretches of the outline
+  if (litCount >= N) return [{ pts: S, closed: true }];
+  const out = []; let s = 0; while (lit[s]) s++;
+  for (let k = 1; k <= N; k++) {
+    if (!lit[(s + k) % N]) continue;
+    const pts = [];
+    while (k <= N && lit[(s + k) % N]) pts.push(S[(s + k++) % N]);
+    if (pts.length > 1) out.push({ pts, closed: false });
+  }
+  return out;
+}
+function strokeRuns(c, rs, width, color, alpha = 1) {
+  c.globalAlpha = alpha; c.strokeStyle = color; c.lineWidth = width;
+  c.beginPath();
+  for (const r of rs) { r.pts.forEach((p, i) => i ? c.lineTo(p.x, p.y) : c.moveTo(p.x, p.y)); if (r.closed) c.closePath(); }
+  c.stroke();
+}
+function blurRuns(c, rs, width, color, alpha, px) {   // strokeRuns, blurred by px device pixels
+  if (CAN_FILTER) { c.filter = `blur(${px}px)`; strokeRuns(c, rs, width, color, alpha); c.filter = "none"; return; }
+  const off = c.canvas.width + 4 * px + width * dpr;   // no canvas filters: draw the stroke off-screen and keep only its blurred shadow
+  c.save(); c.shadowColor = color; c.shadowBlur = px * 2; c.shadowOffsetX = off; c.translate(-off / dpr, 0);
+  strokeRuns(c, rs, width, color, alpha); c.restore();
+}
+function buildTube() {
+  dirty = false;
+  const rs = litCount ? runs() : [];
+  for (const c of [tctx, gctx]) {
+    c.setTransform(1, 0, 0, 1, 0, 0); c.filter = "none"; c.globalAlpha = 1;
+    c.clearRect(0, 0, tubeC.width, tubeC.height);
+    c.setTransform(dpr, 0, 0, dpr, 0, 0); c.lineCap = c.lineJoin = "round";
+  }
+  if (!rs.length) return;
+  // halo: soft and wide, brighter close to the tube
+  blurRuns(gctx, rs, T * 2.3, pal.haze, .5, 13 * u * dpr);
+  blurRuns(gctx, rs, T * 1.35, pal.haze, .5, 5 * u * dpr);
+  // band: dark edge, brighter towards the middle
+  strokeRuns(tctx, rs, T * 1.1, pal.deep, .35);
+  strokeRuns(tctx, rs, T, pal.deep);
+  strokeRuns(tctx, rs, T * .76, pal.main);
+  strokeRuns(tctx, rs, T * .5, pal.mid);
+  // glitter grain baked into the band
+  if (!grain) {
+    const c = document.createElement("canvas"); c.width = c.height = 160;
+    const x = c.getContext("2d");
+    for (let i = 0; i < 2600; i++) {
+      x.fillStyle = ["rgba(255,255,255,.45)", "rgba(170,235,255,.6)", "rgba(0,25,105,.4)", "rgba(120,200,255,.5)"][(rnd() * 4) | 0];
+      const d = rnd() < .8 ? 1 : 2; x.fillRect(rnd() * 160, rnd() * 160, d, d);
+    }
+    grain = c;
+  }
+  tctx.globalCompositeOperation = "source-atop"; tctx.globalAlpha = 1;
+  tctx.fillStyle = tctx.createPattern(grain, "repeat"); tctx.fillRect(0, 0, W, H);
+  tctx.globalCompositeOperation = "source-over";
+  // glowing core line: thin, cyan-white
+  blurRuns(tctx, rs, T * .26, pal.light, .95, 2 * u * dpr);
+  strokeRuns(tctx, rs, T * .09, "#dcf8ff");
+  strokeRuns(tctx, rs, T * .035, "#fff", .9);
+}
+function polyPath(pts, close) {
+  ctx.beginPath();
+  pts.forEach((p, i) => i ? ctx.lineTo(p.x, p.y) : ctx.moveTo(p.x, p.y));
+  if (close) ctx.closePath();
+}
+const outBack = t => 1 + 2.70158 * Math.pow(t - 1, 3) + 1.70158 * Math.pow(t - 1, 2);
+
+let lastT = performance.now();
+function frame(now) {
+  const dt = Math.max(0, Math.min(50, now - lastT)), f = dt / 16.67; lastT = now;
+  ctx.globalCompositeOperation = "source-over"; ctx.globalAlpha = 1;
+  ctx.clearRect(0, 0, W, H);
+
+  let fade = 1, age = 0;
+  if (phase === "done") {
+    age = now - doneAt;
+    if (age > HOLD) fade = Math.max(0, 1 - (age - HOLD) / 900);
+    if (fade === 0) { reset(); fade = 1; }
+  }
+
+  // demo: an invisible hand traces the turtle for you
+  if (demo && phase === "trace") {
+    demoPos += N * dt / 4200;
+    const p = S[Math.floor(demoPos) % N];
+    tip = { x: p.x + Math.sin(now / 90) * 7 * u, y: p.y + Math.cos(now / 70) * 7 * u }; drawing = true;
+    wand(tip.x, tip.y, now);
+    if (phase === "done") { tip = null; drawing = false; liftWand(); }
+  }
+
+  // completion flash
+  if (phase === "done" && age < 900) {
+    const g = ctx.createRadialGradient(cx, cy, 0, cx, cy, size * 1.2);
+    g.addColorStop(0, "#fff"); g.addColorStop(.35, pal.light); g.addColorStop(1, "rgba(255,255,255,0)");
+    ctx.globalAlpha = Math.exp(-age / 200); ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+  }
+
+  // dotted guide to trace
+  if (phase === "trace") {
+    ctx.setLineDash([1, 11 * u]); ctx.lineCap = "round";
+    ctx.strokeStyle = pal.main; ctx.lineWidth = 4 * u;
+    ctx.globalAlpha = .4 + .15 * Math.sin(now / 450);
+    polyPath(S, true); ctx.stroke();
+    ctx.globalAlpha *= .55;
+    for (const h of holes) { polyPath(h, true); ctx.stroke(); }
+    ctx.setLineDash([]);
+  }
+
+  // neon tube (cached layers), breathing haze, glitter embedded in the band
+  if (dirty && now - builtAt > 30) { buildTube(); builtAt = now; }
+  if (litCount) {
+    if (!hazeSprite) hazeSprite = sprite(pal.haze);
+    let ga = fade * (phase === "done" ? 1 + .25 * Math.sin(now / 260) + 1.6 * Math.exp(-age / 300) : 1);
+    for (; ga > 0; ga -= 1) { ctx.globalAlpha = Math.min(1, ga); ctx.drawImage(glowC, 0, 0, W, H); }
+
+    for (let i = 0; i < (phase === "done" ? 3 : 1); i++) {         // wispy puffs so the halo isn't a clean outline
+      const j = (Math.random() * N) | 0;
+      if (lit[j] && puffs.length < 90) puffs.push({ x: S[j].x + (Math.random() - .5) * T * 1.7, y: S[j].y + (Math.random() - .5) * T * 1.7, vx: (Math.random() - .5) * .25, vy: (Math.random() - .3) * .3, life: 0, max: 700 + Math.random() * 1100, r: (20 + Math.random() * 38) * u });
+    }
+    let pn = 0;
+    for (let i = 0; i < puffs.length; i++) {
+      const p = puffs[i];
+      if ((p.life += dt) >= p.max) continue;
+      p.x += p.vx * f; p.y += p.vy * f; puffs[pn++] = p;
+      ctx.globalAlpha = .36 * Math.sin(Math.PI * p.life / p.max) * fade;
+      ctx.drawImage(hazeSprite, p.x - p.r, p.y - p.r, p.r * 2, p.r * 2);
+    }
+    puffs.length = pn;
+
+    ctx.globalAlpha = fade; ctx.drawImage(tubeC, 0, 0, W, H);
+
+    // twinkling specks inside the band: light, white and dark
+    const ss = 1.1 * u + .4, speckCol = [pal.light, "#fff", pal.deep];
+    for (let c = 0; c < 3; c++) {
+      ctx.fillStyle = speckCol[c]; ctx.globalAlpha = (c === 2 ? .55 : .9) * fade; ctx.beginPath();
+      for (const d of SPECK[c]) {
+        if (!lit[d.i] || Math.sin(now * d.sp + d.ph) < .2) continue;
+        const rr = d.r * T * .95;
+        ctx.rect(S[d.i].x + Math.cos(d.a) * rr, S[d.i].y + Math.sin(d.a) * rr, ss, ss);
+      }
+      ctx.fill();
+    }
+    // crust of fine glitter dots hugging the tube's edges
+    ctx.globalAlpha = fade;
+    for (let c = 0; c < 8; c++) {
+      if (c < 7) { ctx.fillStyle = pal.glitter[c]; ctx.beginPath(); }
+      for (const d of EDGE[c]) {
+        if (!lit[d.i] || Math.sin(now * d.sp + d.ph) < -.25) continue;
+        const rr = d.r * T, x = S[d.i].x + Math.cos(d.a) * rr, y = S[d.i].y + Math.sin(d.a) * rr, sz = d.s * (u * .6 + .5);
+        if (c === 7) { ctx.fillStyle = CONFETTI[((d.ph * 50 + now * .003) | 0) % CONFETTI.length]; ctx.fillRect(x, y, sz, sz); }
+        else ctx.rect(x, y, sz, sz);
+      }
+      if (c < 7) ctx.fill();
+    }
+    // glints twinkling all along the tube
+    for (let pass = 0; pass < 2; pass++) {
+      ctx.fillStyle = pass ? "#fff" : pal.glint; ctx.globalAlpha = (pass ? 1 : .9) * fade; ctx.beginPath();
+      for (const g of GLINTS) {
+        if (!lit[g.i]) continue;
+        const tw = Math.sin(now * g.sp + g.ph); if (tw < .15) continue;
+        const k = g.size * u * tw * tw * (pass ? .55 : 1); if (k < .8) continue;
+        const rr = g.r * T * .8;
+        glintPath(S[g.i].x + Math.cos(g.a) * rr, S[g.i].y + Math.sin(g.a) * rr, k, g.tall);
+      }
+      ctx.fill();
+    }
+
+    // fine dust hugging the tube, glints pinned along it, and (when finished) glitter swirling inside the shape
+    const drips = phase === "done" ? 40 : 28;
+    for (let i = 0; i < drips * fade; i++) {
+      const j = (Math.random() * N) | 0;
+      if (lit[j]) dust(S[j].x, S[j].y, 1, .3, 0, .25 + Math.random() * .7, T * 2);
+    }
+    if (Math.random() < (phase === "done" ? .9 : .5) * fade) {
+      const j = (Math.random() * N) | 0;
+      if (lit[j]) sparkle(S[j].x + (Math.random() - .5) * T * 1.5, S[j].y + (Math.random() - .5) * T * 1.5, 1, 0);
+    }
+    if (phase === "done") {
+      const inside = age < 2600 ? 34 : 9;
+      for (let i = 0; i < inside * fade; i++) {
+        const p = S[(Math.random() * N) | 0], t = Math.random() * .9;
+        dust(p.x + (cx - p.x) * t, p.y + (cy - p.y) * t, 1, .25);
+      }
+    }
+  } else puffs.length = 0;
+
+  // exclamation mark + wordmark
+  if (phase === "done") {
+    const a = Math.min(1, age / 350) * fade;
+    ctx.globalAlpha = a * .25; ctx.strokeStyle = pal.main; ctx.lineJoin = "round"; ctx.lineWidth = 16 * u;
+    for (const h of holes) { polyPath(h, true); ctx.stroke(); }
+    ctx.globalAlpha = a; ctx.fillStyle = pal.main;
+    for (const h of holes) { polyPath(h, true); ctx.fill(); }
+    ctx.strokeStyle = pal.light; ctx.lineWidth = 2.5 * u;
+    for (const h of holes) { polyPath(h, true); ctx.stroke(); }
+
+    const t = Math.max(0, Math.min(1, (age - 520) / 480));
+    if (t > 0) {
+      const fs = size * .3, wy = bottomY + fs * .2;
+      ctx.save(); ctx.translate(cx, wy); ctx.rotate(-.045); ctx.scale(outBack(t), outBack(t));
+      ctx.font = `${fs}px Waltograph, cursive`; ctx.textAlign = "center"; ctx.textBaseline = "middle"; ctx.lineJoin = "round";
+      const fit = Math.min(1, W * .94 / (ctx.measureText("Danger Testing").width + fs * .22));   // never wider than a narrow screen
+      ctx.scale(fit, fit);
+      ctx.globalAlpha = fade * .5; ctx.strokeStyle = pal.light; ctx.lineWidth = fs * .22; ctx.strokeText("Danger Testing", 0, 0);
+      ctx.globalAlpha = fade; ctx.strokeStyle = "#fff"; ctx.lineWidth = fs * .12; ctx.strokeText("Danger Testing", 0, 0);
+      ctx.fillStyle = "#0b0b12"; ctx.fillText("Danger Testing", 0, 0);
+      ctx.restore();
+      if (Math.random() < .35 * fade) sparkle(cx + (Math.random() - .5) * fs * 3.4, wy + (Math.random() - .5) * fs * .7, 1, .3);
+    }
+  }
+
+  // comet tail behind the wand
+  while (tail.length && (tail[0] === null || now - tail[0].t > TAIL_LIFE)) tail.shift();
+  ctx.lineCap = "round";
+  for (let i = 1; i < tail.length; i++) {
+    const a = tail[i - 1], b = tail[i];
+    if (!a || !b) continue;
+    const k = 1 - (now - b.t) / TAIL_LIFE;
+    if (k <= 0) continue;
+    ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y);
+    ctx.globalAlpha = k * .45; ctx.strokeStyle = pal.haze; ctx.lineWidth = 22 * u * k; ctx.stroke();
+    ctx.globalAlpha = k; ctx.strokeStyle = pal.main; ctx.lineWidth = 9 * u * k; ctx.stroke();
+    ctx.strokeStyle = "#fff"; ctx.lineWidth = 3.5 * u * k; ctx.stroke();
+  }
+
+  // glitter dust (one batched path per colour)
+  ctx.globalAlpha = 1; dotCount = 0;
+  for (let c = 0; c < G; c++) {
+    const b = buckets[c]; let n = 0;
+    if (c < 7) { ctx.fillStyle = pal.glitter[c]; ctx.beginPath(); }
+    for (let i = 0; i < b.length; i++) {
+      const p = b[i];
+      if ((p.life += dt) >= p.max) continue;
+      p.vx = p.vx * .965 + (Math.random() - .5) * .14; p.vy = p.vy * .965 + .05 * f;
+      p.x += p.vx * f; p.y += p.vy * f;
+      b[n++] = p;
+      if ((p.life * .011 + p.tw) % 1 < .2) continue;            // twinkle
+      const k = p.life / p.max, s = p.size * (k > .7 ? (1 - k) / .3 : 1);
+      if (c === 7) { ctx.fillStyle = CONFETTI[((p.tw * 97 + p.life * .004) | 0) % CONFETTI.length]; ctx.fillRect(p.x, p.y, s, s); }
+      else if (s > 2) { ctx.moveTo(p.x + s * .5, p.y); ctx.arc(p.x, p.y, s * .5, 0, 6.2832); }
+      else ctx.rect(p.x, p.y, s, s);
+    }
+    if (c < 7) ctx.fill();
+    b.length = n; dotCount += n;
+  }
+
+  // sparkle glints: coloured streaks with a white heart
+  let sn = 0;
+  for (let i = 0; i < stars.length; i++) {
+    const p = stars[i];
+    if ((p.life += dt) >= p.max) continue;
+    p.x += p.vx * f; p.y += p.vy * f; p.vy += .015 * f;
+    p.k = p.size * u * Math.sin(Math.PI * p.life / p.max) * (.65 + .35 * Math.sin(p.life / 45 + p.tw));
+    stars[sn++] = p;
+  }
+  stars.length = sn;
+  ctx.globalAlpha = .9; ctx.fillStyle = pal.glint; ctx.beginPath();
+  for (const p of stars) glintPath(p.x, p.y, p.k);
+  ctx.fill();
+  ctx.globalAlpha = 1; ctx.fillStyle = "#fff"; ctx.beginPath();
+  for (const p of stars) { glintPath(p.x, p.y, p.k * .55); ctx.moveTo(p.x + p.k * .16, p.y); ctx.arc(p.x, p.y, p.k * .16, 0, 6.2832); }
+  ctx.fill();
+
+  // wand tip: white-hot core, coloured halo, big flare
+  if (tip) {
+    const r = (drawing ? 54 : 24) * u * (1 + .08 * Math.sin(now / 45));
+    const g = ctx.createRadialGradient(tip.x, tip.y, 0, tip.x, tip.y, r);
+    g.addColorStop(0, "#fff"); g.addColorStop(.3, "#fff"); g.addColorStop(.52, pal.light); g.addColorStop(.74, pal.main + "66"); g.addColorStop(1, pal.main + "00");
+    ctx.globalAlpha = drawing ? 1 : .75; ctx.fillStyle = g; ctx.beginPath(); ctx.arc(tip.x, tip.y, r, 0, Math.PI * 2); ctx.fill();
+    if (drawing) {
+      const fr = r * (1.2 + .25 * Math.sin(now / 60));
+      ctx.globalAlpha = .9; ctx.fillStyle = pal.glint; ctx.beginPath(); glintPath(tip.x, tip.y, fr); ctx.fill();
+      ctx.globalAlpha = 1; ctx.fillStyle = "#fff"; ctx.beginPath(); glintPath(tip.x, tip.y, fr * .72); ctx.fill();
+      ctx.save(); ctx.translate(tip.x, tip.y); ctx.rotate(Math.PI / 4 + Math.sin(now / 300) * .25);
+      ctx.beginPath(); glintPath(0, 0, r * .42); ctx.fill(); ctx.restore();
+    }
+  }
+  ctx.globalAlpha = 1;
+
+  // automatic photo: 3-2-1 countdown once the logo has landed, then snap
+  let cd = "";
+  if (phase === "done" && video.srcObject && !shot) {
+    if (age >= 4500) { shot = true; takePhoto(); }
+    else if (age >= 1500) cd = String(3 - Math.floor((age - 1500) / 1000));
+  }
+  if ($("count").textContent !== cd) $("count").textContent = cd;
+  requestAnimationFrame(frame);
+}
+
+function takePhoto() {                    // backdrop + you + glitter, flattened into one picture
+  const out = document.createElement("canvas"); out.width = canvas.width; out.height = canvas.height;
+  const o = out.getContext("2d"), w = out.width, h = out.height;
+  const g = o.createRadialGradient(w / 2, h * .38, 0, w / 2, h * .38, Math.max(w, h) * .75);
+  g.addColorStop(0, "#fff"); g.addColorStop(.5, "#f6f8fc"); g.addColorStop(1, "#e3e9f2");
+  o.fillStyle = g; o.fillRect(0, 0, w, h);
+  o.filter = "saturate(1.22) contrast(1.06) brightness(1.07)"; o.drawImage(person, 0, 0, w, h); o.filter = "none";
+  o.drawImage(canvas, 0, 0);
+  out.toBlob(b => {
+    if (!b) return;
+    if (photoUrl) URL.revokeObjectURL(photoUrl);
+    photoUrl = URL.createObjectURL(b); photoBlob = b;
+    const a = $("photo"); a.href = photoUrl; a.download = `danger-testing-${Date.now()}.jpg`; $("photoImg").src = photoUrl;
+    a.hidden = false; a.classList.remove("in"); void a.offsetWidth; a.classList.add("in");
+  }, "image/jpeg", .93);
+  const fl = $("flash"); fl.classList.remove("go"); void fl.offsetWidth; fl.classList.add("go");
+  sfx.shing(.22);
+}
+
+function status(pointing) {
+  if (phase === "done") return "✨ Danger Testing ✨";
+  if (litCount) return `Tracing… ${Math.min(100, Math.round(litCount / N / DONE_AT * 100))}%`;
+  return pointing ? "Trace the dotted turtle" : "Point your index finger and trace the turtle";
+}
+
+// ---------- camera, person cut-out, hand tracking ----------
+let landmarker = null, segmenter = null, lastVideoTime = -1, lostFrames = 0, waiting = false, pointFrames = 0;
+const maskCanvas = document.createElement("canvas"), mctx = maskCanvas.getContext("2d");
+let maskData = null;
+
+function cover() {
+  const vw = video.videoWidth, vh = video.videoHeight, scale = Math.max(W / vw, H / vh);
+  return { dw: vw * scale, dh: vh * scale, ox: (W - vw * scale) / 2, oy: (H - vh * scale) / 2 };
+}
+function toScreen(lm) {
+  const { dw, dh, ox, oy } = cover();
+  return { x: W - (lm.x * dw + ox), y: lm.y * dh + oy };   // mirrored
+}
+function paintMask(m) {
+  const w = m.width, h = m.height, conf = m.getAsFloat32Array();
+  const st = Math.max(w, h) > 700 ? 2 : 1, mw = Math.floor(w / st), mh = Math.floor(h / st);   // mask comes back at camera resolution; half is plenty
+  if (!maskData || maskData.width !== mw || maskData.height !== mh) { maskCanvas.width = mw; maskCanvas.height = mh; maskData = mctx.createImageData(mw, mh); }
+  const px = maskData.data;
+  for (let y = 0, o = 3; y < mh; y++) {
+    for (let x = 0, i = y * st * w; x < mw; x++, i += st, o += 4) { const v = (conf[i] - .3) / .4; px[o] = v <= 0 ? 0 : v >= 1 ? 255 : v * 255; }
+  }
+  mctx.putImageData(maskData, 0, 0);
+}
+function drawPerson(masked) {
+  const { dw, dh, ox, oy } = cover();
+  pctx.setTransform(1, 0, 0, 1, 0, 0); pctx.globalCompositeOperation = "source-over";
+  pctx.clearRect(0, 0, person.width, person.height);
+  pctx.setTransform(-pd, 0, 0, pd, W * pd, 0);            // mirror
+  pctx.drawImage(video, ox, oy, dw, dh);
+  if (masked) {                                           // keep only the person: white studio behind them
+    pctx.globalCompositeOperation = "destination-in"; pctx.filter = "blur(3px)";
+    pctx.drawImage(maskCanvas, ox, oy, dw, dh);
+    pctx.filter = "none";
+  } else { pctx.fillStyle = "rgba(255,255,255,.22)"; pctx.fillRect(0, 0, W, H); }   // high-key wash instead
+}
+const d3 = (a, b) => Math.hypot(a.x - b.x, a.y - b.y, (a.z || 0) - (b.z || 0));
+
+function track() {
+  if (video.readyState >= 2 && video.videoWidth && video.currentTime !== lastVideoTime) {
+    lastVideoTime = video.currentTime;
+    const now = performance.now();
+    let masked = false;
+    if (segmenter && studio) {
+      try { segmenter.segmentForVideo(video, now, r => { const m = r.confidenceMasks?.[PERSON_MASK]; if (m) { paintMask(m); masked = true; } }); }
+      catch (e) { console.error(e); segmenter = null; }
+    }
+    drawPerson(masked);
+
+    if (landmarker && !mouseDown && !demo) {
+      let res = null;
+      try { res = landmarker.detectForVideo(video, now); }
+      catch (e) { console.error(e); landmarker = null; mouseFallback("Hand tracking stopped working."); }
+      const hand = res?.landmarks?.[0];
+      if (hand) {
+        lostFrames = 0;
+        // How far each fingertip reaches from the wrist, relative to its knuckle, measured on the 3D hand model
+        // so it still works when the finger points straight at the lens. Pointing = index clearly out-reaches the others.
+        const wl = res.worldLandmarks?.[0] || hand, w0 = wl[0];
+        const ext = (tipI, mcpI) => d3(wl[tipI], w0) / (d3(wl[mcpI], w0) || 1e-6);
+        const iE = ext(8, 5), mE = ext(12, 9), rE = ext(16, 13);
+        const pointing = drawing ? iE > 1.2 && iE > mE + .12 && iE > rE + .12      // easier to keep drawing than to start
+                                 : iE > 1.35 && iE > mE + .25 && iE > rE + .25;
+        if (waiting) {                                   // start screen: begin once they point at the camera
+          pointFrames = pointing ? pointFrames + 1 : 0;
+          if (pointFrames < 2) { requestAnimationFrame(track); return; }
+          waiting = false; enter(); sfx.init(); sfx.gliss(6, 12, 1, .035);
+        }
+        const p = toScreen(hand[8]);
+        tip = tip ? { x: tip.x + (p.x - tip.x) * .55, y: tip.y + (p.y - tip.y) * .55 } : p;
+        if (pointing) { drawing = true; wand(tip.x, tip.y, now); }
+        else { if (drawing) { drawing = false; liftWand(); } dust(tip.x, tip.y, 5, .45); }
+        statusEl.textContent = status(pointing);
+      } else if (++lostFrames > 6) {
+        tip = null; drawing = false; liftWand();
+        statusEl.textContent = phase === "done" ? status() : "Show your hand to the camera";
+      }
+    }
+  }
+  requestAnimationFrame(track);
+}
+
+function enter() { $("start")?.remove(); $("hud").hidden = false; }
+function startDemo() { reset(); demo = true; demoPos = 0; statusEl.textContent = "Demo"; }
+
+function mouseFallback(msg) {                 // no camera or no tracking: let a click start mouse mode
+  if (!$("start")) return;
+  $("hint").textContent = ""; $("err").textContent = msg + (COARSE ? " Tap anywhere to trace with your finger instead." : " Click anywhere to trace with the mouse instead.");
+  $("start").addEventListener("click", () => { sfx.init(); waiting = false; enter(); }, { once: true });
+}
+async function start() {
+  try {
+    const res = COARSE ? { width: { ideal: 960 }, height: { ideal: 540 } } : { width: { ideal: 1280 }, height: { ideal: 720 } };   // lighter on phones
+    const stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: "user", ...res }, audio: false });
+    video.srcObject = stream;
+    await video.play();
+  } catch (e) { mouseFallback("Couldn't open the camera (" + e.name + ")."); return; }
+  sfx.init();
+  if ($("hint")) $("hint").textContent = "Getting ready…";
+  waiting = true;
+  track();
+  try {
+    await modelsReady;
+    if ($("hint")) $("hint").textContent = "Point your index finger at the camera to start";
+  } catch (e) { console.error(e); mouseFallback("Hand tracking failed to load."); }
+}
+async function gpuOrCpu(make) {              // some phones can't run the models on the GPU
+  try { return await make("GPU"); } catch (e) { console.warn("GPU model failed, trying CPU:", e); return make("CPU"); }
+}
+async function loadModels() {
+  const { HandLandmarker, ImageSegmenter, FilesetResolver } = await import(VISION + "/vision_bundle.mjs");
+  const fileset = await FilesetResolver.forVisionTasks(VISION + "/wasm");
+  landmarker = await gpuOrCpu(delegate => HandLandmarker.createFromOptions(fileset, {
+    baseOptions: { modelAssetPath: "https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task", delegate },
+    runningMode: "VIDEO", numHands: 1,
+  }));
+  try {
+    segmenter = await gpuOrCpu(delegate => ImageSegmenter.createFromOptions(fileset, {
+      baseOptions: { modelAssetPath: "https://storage.googleapis.com/mediapipe-models/image_segmenter/selfie_segmenter/float16/latest/selfie_segmenter.tflite", delegate },
+      runningMode: "VIDEO", outputCategoryMask: false, outputConfidenceMasks: true,
+    }));
+  } catch (e) { console.error("No background removal:", e); }
+}
+const modelsReady = loadModels();          // start downloading as soon as the page opens, not after the camera is allowed
+modelsReady.catch(() => {});
+// browsers may hold sound back until the first click or key press
+addEventListener("pointerdown", () => sfx.init());
+addEventListener("keydown", () => sfx.init());
+// phones pause the camera and the sound when the tab goes to the background; pick both back up on return
+document.addEventListener("visibilitychange", () => {
+  if (document.hidden) return;
+  if (video.srcObject && video.paused) video.play().catch(() => {});
+  if (sfx.ac) sfx.ac.resume().catch(() => {});
+});
+
+// ---------- mouse / touch fallback ----------
+const at = e => { const r = canvas.getBoundingClientRect(); return { x: e.clientX - r.left, y: e.clientY - r.top }; };
+canvas.addEventListener("pointerdown", e => { if (demo) return; mouseDown = true; drawing = true; tip = at(e); wand(tip.x, tip.y, performance.now()); statusEl.textContent = status(true); });
+canvas.addEventListener("pointermove", e => { if (!mouseDown) return; tip = at(e); wand(tip.x, tip.y, performance.now()); statusEl.textContent = status(true); });
+const pointerEnd = () => { if (!mouseDown) return; mouseDown = false; drawing = false; tip = null; liftWand(); };
+addEventListener("pointerup", pointerEnd); addEventListener("pointercancel", pointerEnd);
+
+// ---------- controls ----------
+$("clear").onclick = () => { reset(); tip = null; drawing = false; };
+$("demo").onclick = startDemo;
+const sw = $("swatches");
+for (const [name, p] of Object.entries(PALETTES)) {
+  const b = document.createElement("button");
+  b.className = "sw" + (p === pal ? " on" : ""); b.title = name; b.style.background = `radial-gradient(circle at 35% 30%, #fff, ${p.light} 30%, ${p.main} 75%)`;
+  b.onclick = () => { pal = p; dirty = true; hazeSprite = null; sw.querySelectorAll(".sw").forEach(x => x.classList.toggle("on", x === b)); };
+  sw.appendChild(b);
+}
+
+if (COARSE) {
+  // touch screens can skip the camera and trace with a finger; the button stays available while the camera is getting ready
+  $("touch").hidden = false;
+  $("touch").onclick = () => { sfx.init(); waiting = false; enter(); };
+  // "Save photo" opens the share sheet (Save Image) instead of a file download
+  $("photo").addEventListener("click", e => {
+    if (!photoBlob || !navigator.canShare) return;
+    const file = new File([photoBlob], $("photo").download, { type: "image/jpeg" });
+    if (!navigator.canShare({ files: [file] })) return;
+    e.preventDefault(); navigator.share({ files: [file] }).catch(() => {});
+  });
+}
+
+document.fonts.load('80px "Waltograph"').catch(() => {});
+requestAnimationFrame(frame);
+if (new URLSearchParams(location.search).has("demo")) { enter(); startDemo(); }
+else $("go").onclick = () => { sfx.init(); $("go").remove(); $("hint").textContent = "Allow camera access to begin"; start(); };
+</script>
+</body>
+</html>
